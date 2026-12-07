@@ -558,25 +558,33 @@ function escalaFixa(lid,fromK,toK,soVazios){
   var put=function(f,k,v,livreFim){if(!ed(f,k,livreFim))return;if(getRaw(f.id,k)!==v){setC(f.id,k,v);rep.mud++;}};
   var tCode=function(f,k){var ts=(f.turnoSemana||{})[pk(k).getDay()];return ts&&ts!==f.turnoId&&turno(ts)?'T@'+ts:'T';};
   var fxDe=function(f,k){return folgaFixaDe(f,k)||0;};
+  var MX=+cad.config.maxSeguidos||6;
+  // dias seguidos trabalhando logo antes da segunda w (domingo 100% não conta)
+  var ultDe=function(f,w){var u=0;for(var j=1;j<=14;j++){var cj=getRaw(f.id,kOf(addDays(w,-j)));if(isD1(cj))continue;if(baseC(cj)==='T')u++;else break;}return u;};
+  var memo={};
   // quem do domingo folga no sábado antes (sab) e quem folga na segunda depois (seg)
   var desig=function(sunK){
+    if(memo[sunK])return memo[sunK];
     if(!rodDe(l,sunK))return {};
+    var w0=addDays(pk(sunK),-6),u={};
     var ws=fs.filter(function(f){return !f.gerente&&rodTrab(l,sunK,f);});
+    ws.forEach(function(f){u[f.id]=ultDe(f,w0);});
+    var segOk=function(f){return u[f.id]===0;},sabOk=function(f){return u[f.id]+5<=MX;};
     var sab=ws.find(function(f){return fxDe(f,sunK)===6;})||null;
-    var seg=ws.find(function(f){return fxDe(f,sunK)===1&&f!==sab;})||null;
+    var seg=ws.find(function(f){return fxDe(f,sunK)===1&&f!==sab&&segOk(f);})||null;
     var rest=ws.filter(function(f){return f!==sab&&f!==seg;}).sort(function(a,b){return fxDe(b,sunK)-fxDe(a,sunK)||alfa(a,b);});
-    if(!sab&&rest.length)sab=rest.shift();
-    if(!seg&&rest.length)seg=rest.pop();
+    if(!sab){sab=rest.find(sabOk)||null;if(sab)rest.splice(rest.indexOf(sab),1);}
+    if(!seg){for(var i=rest.length-1;i>=0;i--){if(segOk(rest[i])){seg=rest[i];break;}}}
     return {sab:sab?sab.id:null,seg:seg?seg.id:null};
   };
   var ultSun=null;
   for(var w=mondayOf(pk(fromK));kOf(w)<=toK;w=addDays(w,7)){
     var ks=[0,1,2,3,4,5,6].map(function(i){return kOf(addDays(w,i));}),sunK=ks[6],lista=rodDe(l,sunK);ultSun=sunK;
     if(!lista&&sunK>=fromK&&sunK<=toK)rep.semLista.push(sunK);
-    var dA=desig(kOf(addDays(w,-1))),dS=desig(sunK);
+    var dA=desig(kOf(addDays(w,-1))),dS=desig(sunK);if(lista)memo[sunK]=dS;
     var cap=[0,1,2,3,4,5].map(function(i){return capFolga(l,i);}),fol={},normal={};
     fs.forEach(function(f){fol[f.id]={};});
-    var ausSem=function(f){return ks.some(function(k){var c=getRaw(f.id,k);return c==='FE'||c==='AT';});};
+    var ausSem=function(f){return ks.slice(0,6).every(function(k){var c=getRaw(f.id,k);return c==='FE'||c==='AT';});};
     var pode=function(f,i){return ed(f,ks[i])&&!ehFeriado(l,ks[i]);};
     var livre=function(f,i){return pode(f,i)&&cap[i]>0&&!fol[f.id][i];};
     var marca=function(f,i){fol[f.id][i]=1;cap[i]--;};
@@ -589,11 +597,10 @@ function escalaFixa(lid,fromK,toK,soVazios){
     pend.forEach(function(f){if(normal[f.id])return;if(dS.sab===f.id&&pode(f,5)&&!fol[f.id][5]){marca(f,5);normal[f.id]=1;}else if(dS.seg===f.id)normal[f.id]=1;});
     // 3) folga fixa de cada um, se couber
     var resto=[];
-    pend.forEach(function(f){if(normal[f.id])return;var fx=folgaFixaDe(f,ks[0]);if(fx!=null&&livre(f,fx-1)){marca(f,fx-1);normal[f.id]=1;}else resto.push(f);});
+    pend.forEach(function(f){if(normal[f.id])return;var fx=folgaFixaDe(f,ks[0]);if(fx!=null&&fx-1<=MX-ultDe(f,w)&&livre(f,fx-1)){marca(f,fx-1);normal[f.id]=1;}else resto.push(f);});
     // 4) quem não coube: dia livre mais perto da folga fixa (sem fixa: dia com mais vaga)
     resto.forEach(function(f){var fx=folgaFixaDe(f,ks[0]),c=fx!=null?fx-1:null;
-      var ult=0;for(var j=1;j<=14;j++){var cj=getRaw(f.id,kOf(addDays(w,-j)));if(isD1(cj))continue;if(baseC(cj)==='T')ult++;else break;}
-      var lim=Math.max(0,(+cad.config.maxSeguidos||6)-ult);
+      var lim=Math.max(0,MX-ultDe(f,w));
       var ord=[0,1,2,3,4,5].sort(function(a,b){var pa=a>lim?1:0,pb=b>lim?1:0;if(pa!==pb)return pa-pb;if(c==null)return pa?a-b:b-a;return Math.abs(a-c)-Math.abs(b-c)||((b>=1&&b<=4)-(a>=1&&a<=4));});
       var d=ord.find(function(i){return livre(f,i);});if(d===undefined)d=ord.find(function(i){return pode(f,i)&&!fol[f.id][i];});
       if(d!==undefined){marca(f,d);normal[f.id]=1;}});
@@ -825,7 +832,7 @@ function validar(f,y,m){
   var tmin=function(s){var p=String(s||'').split(':');return p.length<2?null:(+p[0])*60+(+p[1]);};
   for(var dj=addDays(first,-1);dj<=last;dj=addDays(dj,1)){var kA=kOf(dj),kB=kOf(addDays(dj,1));if(!inM(kB)||get(f.id,kA)!=='T'||get(f.id,kB)!=='T')continue;
     var tA=turno(turnoEf(f,kA)),tB=turno(turnoEf(f,kB));if(!tA||!tB)continue;var fa=tmin(tA.fim),ib=tmin(tB.inicio);if(fa==null||ib==null)continue;
-    var desc=24*60-fa+ib;if(desc<11*60){alerts.push({t:'Descanso de só '+Math.floor(desc/60)+'h'+(desc%60?pad(desc%60):'')+' entre '+fmtK(kA)+' ('+tA.nome+') e '+fmtK(kB)+' ('+tB.nome+'). Mínimo: 11h',lvl:2});bad[kB]=1;}}
+    if(modoFixo(ljv)&&(isD1(getRaw(f.id,kA))||isD1(getRaw(f.id,kB))))continue;var desc=24*60-fa+ib;if(desc<11*60){alerts.push({t:'Descanso de só '+Math.floor(desc/60)+'h'+(desc%60?pad(desc%60):'')+' entre '+fmtK(kA)+' ('+tA.nome+') e '+fmtK(kB)+' ('+tB.nome+'). Mínimo: 11h',lvl:2});bad[kB]=1;}}
   var D=+cad.config.domingoCada||0;
   if(D>0&&!modoFixo(ljv)){
     var sr=[];
