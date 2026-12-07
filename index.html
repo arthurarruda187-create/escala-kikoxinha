@@ -1259,7 +1259,7 @@ function vEscala(){
       for(var d=1;d<=n;d++){
         var dt=new Date(y,m,d),k=kOf(dt),c=get(f.id,k),raw=getRaw(f.id,k),wd=dt.getDay(),pd=pedidosNoDia(f.id,k);
         if(c==='F')nf++;
-        r+='<td class="c '+(c||'v')+(raw!==c?' ot':'')+(wd===0?' dom':'')+(k===tk?' hj':'')+(v.bad[k]?' bad':(v.wk[k]?' wk':''))+(pd?' req':'')+'" data-f="'+f.id+'" data-k="'+k+'"'+estiloCel(f,k)+(raw!==c?' title="'+tituloRaw(raw)+'"':(pd?' title="Pedido de alteração aguardando"':''))+'>'+(raw!==c?marcaLt(raw):(c||''))+'</td>';
+        r+='<td class="c '+(c||'v')+(raw!==c||(c==='T'&&modoHorario()&&turno(f.turnoId))?' ot':'')+(wd===0?' dom':'')+(k===tk?' hj':'')+(v.bad[k]?' bad':(v.wk[k]?' wk':''))+(pd?' req':'')+'" data-f="'+f.id+'" data-k="'+k+'"'+estiloCel(f,k)+(raw!==c?' title="'+tituloRaw(raw)+'"':(pd?' title="Pedido de alteração aguardando"':''))+'>'+(raw!==c?marcaLt(raw):(c==='T'&&modoHorario()&&turno(f.turnoId)?'<b class="lt">'+letraTurno(f.turnoId)+'</b>':(c||'')))+'</td>';
       }
       r+='<td class="tot">'+nf+'</td><td class="tot">'+(v.alerts.length?'<span class="badge" title="'+h(v.alerts.map(function(a){return a.t;}).join('\n'))+'">'+v.alerts.length+'</span>':'<span class="okc">'+ic('ok')+'</span>')+'</td></tr>';
       body+=r;
@@ -1400,7 +1400,7 @@ function vSemana(){
   grp.forEach(function(g){
     if(!modoHorario())body+='<tr class="grp"><td class="nm"><b>'+h(g.t?g.t.nome:'Sem turno')+'</b>'+(g.t&&g.t.inicio?' <span>'+h(g.t.inicio)+'–'+h(g.t.fim)+'</span>':'')+'</td><td colspan="7"></td></tr>';
     g.fs.sort(function(a,b){return a.nome.localeCompare(b.nome);}).forEach(function(f){
-      body+='<tr><td class="nm"><div class="pess">'+av(f.nome)+'<span><b>'+h(f.nome)+'</b><small>'+h([f.funcao||'',almocoTxt(f)?'Intervalo '+almocoTxt(f):''].filter(Boolean).join(' · '))+'</small></span></div></td>'+days.map(function(d){var k=kOf(d),c=get(f.id,k),raw=getRaw(f.id,k),ot=raw!==c,w=d.getDay();return '<td class="c ro '+(c||'v')+(ot?' ot':'')+(w===0?' dom':'')+(k===tk?' hj':'')+'" data-pf="'+f.id+'" data-k="'+k+'"'+estiloCel(f,k)+' title="'+h(f.nome)+': '+(ot?tituloRaw(raw).toLowerCase():(CODES[c]||'sem lançamento'))+'. Toque para pedir alteração">'+(ot?marcaLt(raw):(c||''))+'</td>';}).join('')+'</tr>';
+      body+='<tr><td class="nm"><div class="pess">'+av(f.nome)+'<span><b>'+h(f.nome)+'</b><small>'+h([f.funcao||'',almocoTxt(f)?'Intervalo '+almocoTxt(f):''].filter(Boolean).join(' · '))+'</small></span></div></td>'+days.map(function(d){var k=kOf(d),c=get(f.id,k),raw=getRaw(f.id,k),ot=raw!==c||(c==='T'&&modoHorario()&&!!turno(f.turnoId)),w=d.getDay();return '<td class="c ro '+(c||'v')+(ot?' ot':'')+(w===0?' dom':'')+(k===tk?' hj':'')+'" data-pf="'+f.id+'" data-k="'+k+'"'+estiloCel(f,k)+' title="'+h(f.nome)+': '+(ot?tituloRaw(raw).toLowerCase():(CODES[c]||'sem lançamento'))+'. Toque para pedir alteração">'+(ot?(raw!==c?marcaLt(raw):'<b class="lt">'+letraTurno(f.turnoId)+'</b>'):(c||''))+'</td>';}).join('')+'</tr>';
     });
     if(g.t){
       var min=+((V.minimos||{})[g.t.id]||0);
