@@ -626,7 +626,7 @@ function escalaFixa(lid,fromK,toK,soVazios){
       for(var i=0;i<6;i++){var k=ks[i];
         if(ehFeriado(l,k))put(f,k,rodTrab(l,k,f)?tCode(f,k):'F');
         else put(f,k,fol[f.id][i]?'F':tCode(f,k));}
-      if(lista)put(f,sunK,rodTrab(l,sunK,f)?'D1':'F');
+      if(lista)put(f,sunK,rodTrab(l,sunK,f)?((lista.hs||{})[f.id]&&turno(lista.hs[f.id])?'D1@'+lista.hs[f.id]:'D1'):'F');
     });
   }
   // a segunda depois do último domingo montado
