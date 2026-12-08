@@ -635,6 +635,11 @@ function escalaFixa(lid,fromK,toK,soVazios){
         else put(f,k,fol[f.id][i]?'F':tCode(f,k));}
       if(lista)put(f,sunK,rodTrab(l,sunK,f)?((lista.hs||{})[f.id]&&turno(lista.hs[f.id])?'D1@'+lista.hs[f.id]:'D1'):'F');
     });
+    // cobertura: quando alguém folga, quem cobre assume o horário dele naquele dia (seg a sáb)
+    (l.coberturas||[]).forEach(function(cb){var c=fs.find(function(f){return f.id===cb.cobre;});if(!c)return;
+      for(var i=0;i<6;i++){var k=ks[i];if(fol[c.id][i]||ehFeriado(l,k))continue;var cc=getRaw(c.id,k);if(cc&&baseC(cc)!=='T')continue;
+        var ab=fs.find(function(f){return (cb.de||[]).indexOf(f.id)>=0&&fol[f.id]&&fol[f.id][i];});
+        if(ab&&turno(ab.turnoId))put(c,k,ab.turnoId===c.turnoId?'T':'T@'+ab.turnoId);}});
   }
   // a segunda depois do último domingo montado
   if(mudouCad)touch('adm/cadastro');
