@@ -1615,7 +1615,7 @@ function montarExcel(ExcelJS,y,m,D0,soLoja){
   var lojasExp=ui.loja!=='*'&&loja(ui.loja)?[loja(ui.loja)]:cad.lojas;
   lojasExp.forEach(function(l){
     var temDados=function(f){return Object.keys(((meses[mk]||{}).escala||{})[f.id]||{}).length>0;};
-    var fs=cad.funcs.filter(function(f){return f.lojaId===l.id&&(f.ativo!==false||temDados(f));});
+    var fs=cad.funcs.filter(function(f){return f.lojaId===l.id&&(f.ativo!==false||(!soLoja&&temDados(f)));});
     if(!fs.length)return;
     var ws=wb.addWorksheet(nomeAba(l.nome,usadas),{views:[{state:'frozen',xSplit:3,ySplit:5,showGridLines:false}],properties:{tabColor:{argb:XC.ouro}}});
     xPagina(ws,'4:5');
