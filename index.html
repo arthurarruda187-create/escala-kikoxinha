@@ -578,7 +578,9 @@ function escalaFixa(lid,fromK,toK,soVazios){
     var ws=fs.filter(function(f){return !f.gerente&&rodTrab(l,sunK,f);});
     ws.forEach(function(f){u[f.id]=ultDe(f,w0);});
     var sabOk=function(f){return u[f.id]+5<=MX;};
-    var sab=ws.find(function(f){return fxDe(f,sunK)===6&&sabOk(f);})||null;
+    var kSab=kOf(addDays(pk(sunK),-1));
+    // quem já está com folga lançada no sábado antes (dias que não serão refeitos) é o do sábado
+    var sab=ws.find(function(f){return !ed(f,kSab)&&getRaw(f.id,kSab)==='F';})||ws.find(function(f){return fxDe(f,sunK)===6&&sabOk(f);})||null;
     var seg=ws.find(function(f){return fxDe(f,sunK)===1&&f!==sab;})||null;
     var rest=ws.filter(function(f){return f!==sab&&f!==seg;}).sort(function(a,b){return fxDe(b,sunK)-fxDe(a,sunK)||alfa(a,b);});
     if(!sab){sab=rest.find(sabOk)||null;if(sab)rest.splice(rest.indexOf(sab),1);}
