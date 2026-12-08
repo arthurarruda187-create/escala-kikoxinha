@@ -1273,7 +1273,7 @@ function vEscala(){
     g.funcs.forEach(function(f){
       var v=validar(f,y,m),nf=0;
       if(v.alerts.length)allAlerts.push({f:f,a:v.alerts});
-      var r='<tr><td class="nm"><button class="pess" data-act="editf" data-v="'+f.id+'" title="Editar '+h(f.nome)+'">'+av(f.nome)+'<span><b>'+h(f.nome)+'</b><small>'+(almocoTxt(f)?'<i class="alm" title="Intervalo">'+almocoTxt(f)+'</i>':'')+(f.gerente?'Gerente · ':'')+(modoFixo(loja(f.lojaId))?'Folga '+WD[+f.folga1]:WD[+f.folga1]+' + '+WD[+f.folga2])+(f.turnoFixo?' · turno fixo':'')+((loja(f.lojaId)||{}).domingoQtd?' · domingo em rodízio':(+f.domingoCada?' · dom. a cada '+f.domingoCada:''))+'</small></span></button></td>';
+      var r='<tr><td class="nm"><button class="pess" data-act="editf" data-v="'+f.id+'" title="Editar '+h(f.nome)+'">'+av(f.nome)+'<span><b>'+h(f.nome)+'</b><small>'+(almocoTxt(f)?'<i class="alm" title="Intervalo">'+almocoTxt(f)+'</i>':'')+(f.gerente?'Gerente · ':'')+(modoFixo(loja(f.lojaId))?(+f.folga1>=1&&+f.folga1<=6?'Folga base '+WD[+f.folga1]+' · muda com o domingo':'Folga escolhida pelo app'):WD[+f.folga1]+' + '+WD[+f.folga2])+(f.turnoFixo?' · turno fixo':'')+(modoFixo(loja(f.lojaId))?'':(loja(f.lojaId)||{}).domingoQtd?' · domingo em rodízio':(+f.domingoCada?' · dom. a cada '+f.domingoCada:''))+'</small></span></button></td>';
       for(var d=1;d<=n;d++){
         var dt=new Date(y,m,d),k=kOf(dt),c=get(f.id,k),raw=getRaw(f.id,k),wd=dt.getDay(),pd=pedidosNoDia(f.id,k);
         if(c==='F')nf++;
