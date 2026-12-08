@@ -585,9 +585,18 @@ function escalaFixa(lid,fromK,toK,soVazios){
     if(!seg){for(var i=rest.length-1;i>=0;i--){if(segOk(rest[i])){seg=rest[i];break;}}}
     return {sab:sab?sab.id:null,seg:seg?seg.id:null};
   };
+  // domingo sem lista: o app escolhe quem trabalha (rodízio justo, quem trabalhou menos domingos primeiro)
+  var nDom=+l.domingoQtd||0,mudouCad=false;
+  var autoDomingo=function(sunK){
+    var cand=fs.filter(function(f){var c=getRaw(f.id,sunK);return !f.gerente&&c!=='FE'&&c!=='AT';});
+    var sc={};cand.forEach(function(f){var cnt=0,last=99;for(var j=1;j<=10;j++){var c=getRaw(f.id,kOf(addDays(pk(sunK),-7*j)));if(isD1(c)||baseC(c)==='T'){cnt++;if(last===99)last=j;}}sc[f.id]={cnt:cnt,last:last};});
+    cand.sort(function(a,b){return sc[a.id].cnt-sc[b.id].cnt||sc[b.id].last-sc[a.id].last||alfa(a,b);});
+    return {fs:cand.slice(0,nDom).map(function(f){return f.id;}),auto:true};
+  };
   var ultSun=null;
   for(var w=mondayOf(pk(fromK));kOf(w)<=toK;w=addDays(w,7)){
     var ks=[0,1,2,3,4,5,6].map(function(i){return kOf(addDays(w,i));}),sunK=ks[6],lista=rodDe(l,sunK);ultSun=sunK;
+    if(nDom>0&&sunK>=fromK&&sunK<=toK&&(!lista||lista.auto)){lista=autoDomingo(sunK);l.rodizio=l.rodizio||{};l.rodizio[sunK]=lista;delete memo[sunK];mudouCad=true;}
     if(!lista&&sunK>=fromK&&sunK<=toK)rep.semLista.push(sunK);
     var dA=desig(kOf(addDays(w,-1))),dS=desig(sunK);if(lista)memo[sunK]=dS;
     var cap=[0,1,2,3,4,5].map(function(i){return capFolga(l,i);}),fol={},normal={};
@@ -621,6 +630,7 @@ function escalaFixa(lid,fromK,toK,soVazios){
     });
   }
   // a segunda depois do último domingo montado
+  if(mudouCad)touch('adm/cadastro');
   if(ultSun){var dU=desig(ultSun),fU=fs.find(function(f){return f.id===dU.seg;});if(fU)put(fU,kOf(addDays(pk(ultSun),1)),'F',true);}
   return rep;
 }
@@ -1483,11 +1493,11 @@ function vModal(){
     var fsR=cad.funcs.filter(function(f){return f.ativo!==false&&f.lojaId===lr.id;}).sort(alfa);
     var rr=lr.rodizio||{},dsR=Object.keys(rr).sort();
     var linR=dsR.map(function(k){var e=rr[k],dt=pk(k),dm=dt.getDay()===0;
-      return '<div class="rod-l"><div class="rod-h"><b>'+WD[dt.getDay()]+' '+fmtK(k)+'/'+k.slice(0,4)+'</b>'+(dm?'':'<em class="tag">Feriado</em>')+'<label class="chk"><input type="checkbox" data-chg="rodtodos" data-k="'+k+'"'+(e.todos?' checked':'')+'> Todos trabalham</label><button type="button" class="lnk perigo" data-act="roddel" data-v="'+k+'">Remover</button></div>'+
+      return '<div class="rod-l"><div class="rod-h"><b>'+WD[dt.getDay()]+' '+fmtK(k)+'/'+k.slice(0,4)+'</b>'+(dm?'':'<em class="tag">Feriado</em>')+(e.auto?'<em class="tag" title="Escolhido pelo app. Marque ou desmarque para fixar.">Automático</em>':'')+'<label class="chk"><input type="checkbox" data-chg="rodtodos" data-k="'+k+'"'+(e.todos?' checked':'')+'> Todos trabalham</label><button type="button" class="lnk perigo" data-act="roddel" data-v="'+k+'">Remover</button></div>'+
         (e.todos?'':'<div class="rod-fs">'+fsR.map(function(f){return '<label class="rchip"><input type="checkbox" data-chg="rodfun" data-k="'+k+'" data-f="'+f.id+'"'+((e.fs||[]).indexOf(f.id)>=0?' checked':'')+'><span>'+h(f.nome)+'</span></label>';}).join('')+'</div>')+
         '<input class="rod-nota" value="'+h(e.nota||'')+'" placeholder="Horários ou observação (opcional). Ex.: 07:00 Patrícia, 08:00 Tifany" data-chg="rodnota" data-k="'+k+'" aria-label="Observação"></div>';}).join('');
     return shell('Rodízio de domingos e feriados · '+lr.nome,'<div class="form"><label class="chk"><input type="checkbox" data-chg="rodfixo"'+(lr.modoFixo?' checked':'')+'> Montar a escala da '+h(lr.nome)+' com folga fixa + este rodízio</label>'+
-      '<p class="mut small">Marque quem <b>trabalha</b> em cada data; quem não estiver marcado folga. O domingo trabalhado é pago 100% e a folga daquela semana vai para a segunda ou o sábado (um em cada). Datas que não caem no domingo contam como feriado. Gerentes não entram na conta das folgas.</p>'+
+      '<p class="mut small">Marque quem <b>trabalha</b> em cada data; quem não estiver marcado folga. O domingo trabalhado é pago 100% e a folga daquela semana vai para a segunda ou o sábado (um em cada). Datas que não caem no domingo contam como feriado. Gerentes não entram na conta das folgas.'+(+lr.domingoQtd?' Domingo sem lista: o app escolhe '+lr.domingoQtd+' pessoa'+(+lr.domingoQtd>1?'s':'')+' em rodízio (quem trabalhou menos domingos primeiro).':'')+'</p>'+
       (linR||'<p class="mut small">Nenhuma data ainda.</p>')+
       '<div class="row"><input type="date" id="rodnova" aria-label="Nova data"><button type="button" class="btn" data-act="rodadd">'+ic('mais')+'Adicionar data</button></div>'+
       '<div class="modal-a"><button type="button" class="btn" data-act="fechar">Fechar</button><button type="button" class="btn escuro" data-act="rodgerar">'+ic('magica')+'Montar escala</button></div></div>',true);
@@ -1879,7 +1889,7 @@ root.addEventListener('change',function(ev){
     case 'papel':{var fa=$('#fa');if(fa&&ui.modal&&ui.modal.type==='acesso'){var fd2=new FormData(fa);ui.modal.a=Object.assign(ui.modal.a||{},{papel:String(fd2.get('papel')),nome:String(fd2.get('nome')||''),login:String(fd2.get('login')||''),senha:String(fd2.get('senha')||''),lojaId:String(fd2.get('lojaId')||ui.modal.a.lojaId||'')});}break;}
     case 'rodfixo':{var lx=loja(ui.modal.lid);lx.modoFixo=el.checked;touch('adm/cadastro');break;}
     case 'rodtodos':{var lx2=loja(ui.modal.lid),e2=lx2.rodizio[el.getAttribute('data-k')];e2.todos=el.checked;touch('adm/cadastro');break;}
-    case 'rodfun':{var lx3=loja(ui.modal.lid),e3=lx3.rodizio[el.getAttribute('data-k')],fr=el.getAttribute('data-f');e3.fs=(e3.fs||[]).filter(function(x){return x!==fr;});if(el.checked)e3.fs.push(fr);touch('adm/cadastro');break;}
+    case 'rodfun':{var lx3=loja(ui.modal.lid),e3=lx3.rodizio[el.getAttribute('data-k')],fr=el.getAttribute('data-f');delete e3.auto;e3.fs=(e3.fs||[]).filter(function(x){return x!==fr;});if(el.checked)e3.fs.push(fr);touch('adm/cadastro');break;}
     case 'rodnota':{var lx4=loja(ui.modal.lid),e4=lx4.rodizio[el.getAttribute('data-k')];e4.nota=v.trim().slice(0,200);touch('adm/cadastro');break;}
     case 'mdc':{var cur=lerFunc();ui.modal.f=cur;if(cur.grupo>cur.domingoCada)ui.modal.f.grupo=1;break;}
     default:return;
