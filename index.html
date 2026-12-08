@@ -611,6 +611,8 @@ function escalaFixa(lid,fromK,toK,soVazios){
     // folgas já lançadas que não serão refeitas
     fs.forEach(function(f){for(var i=0;i<6;i++){var k=ks[i];if(!ed(f,k)&&getRaw(f.id,k)==='F'&&!ehFeriado(l,k)){marca(f,i);normal[f.id]=1;}}});
     var pend=fs.filter(function(f){return !f.gerente&&!ausSem(f);});
+    // gerente: folga sempre no dia base (não muda com o domingo); sem dia base, não folga na semana
+    fs.forEach(function(f){if(!f.gerente||normal[f.id]||ausSem(f))return;var fx=folgaFixaDe(f,ks[0]);if(fx!=null&&pode(f,fx-1)){marca(f,fx-1);normal[f.id]=1;}});
     // 1) segunda depois do domingo trabalhado: é a folga da semana (domingo 100% = só uma folga)
     pend.forEach(function(f){if(normal[f.id])return;if((dA.segs||[]).indexOf(f.id)>=0&&rodTrab(l,kOf(addDays(w,-1)),f)&&!fol[f.id][0]&&pode(f,0)){marca(f,0);normal[f.id]=1;}});
     // 2) quem trabalha neste domingo e folga no sábado antes: é a folga da semana
