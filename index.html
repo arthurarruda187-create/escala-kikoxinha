@@ -553,7 +553,7 @@ function trabalhaDomingo(f,dt){
    nos outros dias. Datas da lista que não caem no domingo são feriados. */
 function rodDe(l,k){var r=l&&l.rodizio;return (r&&r[k])||null;}
 function rodTrab(l,k,f){var r=rodDe(l,k);if(!r)return null;if(r.todos)return true;return (r.fs||[]).indexOf(f.id)>=0;}
-function ehFeriado(l,k){return !!rodDe(l,k)&&pk(k).getDay()!==0;}
+function ehFeriado(l,k){var r=rodDe(l,k);return !!(r&&r.feriado)&&pk(k).getDay()!==0;}
 function folgaFixaDe(f,k){var m=(f.folgaMes||{})[k.slice(0,7)];var v=m!=null&&m!==''?+m:+f.folga1;return v>=1&&v<=6?v:null;}
 function capFolga(l,i){var c=(l&&l.capFolga)||[1,2,2,2,2,1];return +c[i];}
 function modoFixo(l){return !!(l&&l.modoFixo);}
@@ -577,13 +577,16 @@ function escalaFixa(lid,fromK,toK,soVazios){
     var w0=addDays(pk(sunK),-6),u={};
     var ws=fs.filter(function(f){return !f.gerente&&rodTrab(l,sunK,f);});
     ws.forEach(function(f){u[f.id]=ultDe(f,w0);});
-    var segOk=function(f){return u[f.id]===0;},sabOk=function(f){return u[f.id]+5<=MX;};
-    var sab=ws.find(function(f){return fxDe(f,sunK)===6;})||null;
-    var seg=ws.find(function(f){return fxDe(f,sunK)===1&&f!==sab&&segOk(f);})||null;
+    var sabOk=function(f){return u[f.id]+5<=MX;};
+    var sab=ws.find(function(f){return fxDe(f,sunK)===6&&sabOk(f);})||null;
+    var seg=ws.find(function(f){return fxDe(f,sunK)===1&&f!==sab;})||null;
     var rest=ws.filter(function(f){return f!==sab&&f!==seg;}).sort(function(a,b){return fxDe(b,sunK)-fxDe(a,sunK)||alfa(a,b);});
     if(!sab){sab=rest.find(sabOk)||null;if(sab)rest.splice(rest.indexOf(sab),1);}
-    if(!seg){for(var i=rest.length-1;i>=0;i--){if(segOk(rest[i])){seg=rest[i];break;}}}
-    return {sab:sab?sab.id:null,seg:seg?seg.id:null};
+    if(!seg&&rest.length)seg=rest.pop();
+    var segs=seg?[seg.id]:[];
+    // sem ninguém para o sábado: se a segunda comporta, outro folga na segunda depois
+    if(!sab&&rest.length&&capFolga(l,0)>=2)segs.push(rest.pop().id);
+    return {sab:sab?sab.id:null,segs:segs};
   };
   // domingo sem lista: o app escolhe quem trabalha (rodízio justo, quem trabalhou menos domingos primeiro)
   var nDom=+l.domingoQtd||0,mudouCad=false;
@@ -606,12 +609,12 @@ function escalaFixa(lid,fromK,toK,soVazios){
     var livre=function(f,i){return pode(f,i)&&cap[i]>0&&!fol[f.id][i];};
     var marca=function(f,i){fol[f.id][i]=1;cap[i]--;};
     // folgas já lançadas que não serão refeitas
-    fs.forEach(function(f){for(var i=0;i<6;i++){var k=ks[i];if(!ed(f,k)&&getRaw(f.id,k)==='F'&&!ehFeriado(l,k)){marca(f,i);if(!(i===0&&dA.seg===f.id))normal[f.id]=1;}}});
+    fs.forEach(function(f){for(var i=0;i<6;i++){var k=ks[i];if(!ed(f,k)&&getRaw(f.id,k)==='F'&&!ehFeriado(l,k)){marca(f,i);normal[f.id]=1;}}});
     var pend=fs.filter(function(f){return !f.gerente&&!ausSem(f);});
-    // 1) segunda depois do domingo trabalhado
-    pend.forEach(function(f){if(dA.seg===f.id&&rodTrab(l,kOf(addDays(w,-1)),f)&&!fol[f.id][0]&&pode(f,0))marca(f,0);});
-    // 2) quem trabalha neste domingo: um folga no sábado, o da segunda não folga nesta semana
-    pend.forEach(function(f){if(normal[f.id])return;if(dS.sab===f.id&&pode(f,5)&&!fol[f.id][5]){marca(f,5);normal[f.id]=1;}else if(dS.seg===f.id)normal[f.id]=1;});
+    // 1) segunda depois do domingo trabalhado: é a folga da semana (domingo 100% = só uma folga)
+    pend.forEach(function(f){if(normal[f.id])return;if((dA.segs||[]).indexOf(f.id)>=0&&rodTrab(l,kOf(addDays(w,-1)),f)&&!fol[f.id][0]&&pode(f,0)){marca(f,0);normal[f.id]=1;}});
+    // 2) quem trabalha neste domingo e folga no sábado antes: é a folga da semana
+    pend.forEach(function(f){if(normal[f.id])return;if(dS.sab===f.id&&pode(f,5)&&!fol[f.id][5]){marca(f,5);normal[f.id]=1;}});
     // 3) folga fixa de cada um, se couber
     var resto=[];
     pend.forEach(function(f){if(normal[f.id])return;var fx=folgaFixaDe(f,ks[0]);if(fx!=null&&fx-1<=MX-ultDe(f,w)&&livre(f,fx-1)){marca(f,fx-1);normal[f.id]=1;}else resto.push(f);});
@@ -631,7 +634,7 @@ function escalaFixa(lid,fromK,toK,soVazios){
   }
   // a segunda depois do último domingo montado
   if(mudouCad)touch('adm/cadastro');
-  if(ultSun){var dU=desig(ultSun),fU=fs.find(function(f){return f.id===dU.seg;});if(fU)put(fU,kOf(addDays(pk(ultSun),1)),'F',true);}
+  if(ultSun){var dU=desig(ultSun);(dU.segs||[]).forEach(function(id){var fU=fs.find(function(f){return f.id===id;});if(fU)put(fU,kOf(addDays(pk(ultSun),1)),'F',true);});}
   return rep;
 }
 
