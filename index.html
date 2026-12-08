@@ -1460,6 +1460,7 @@ function vModal(){
     return shell(tp==='HD1'?'Domingo 100% (sem folga)':tp==='HD'?'Domingo com folga':'Escolher horário','<p class="mut small">'+nc+' dia'+(nc>1?'s':'')+' marcado'+(nc>1?'s':'')+'. Escolha o horário'+(tp==='HD1'?' do domingo 100% (recebe em dobro, sem folga na semana)':tp==='HD'?' do domingo (com folga na semana)':' de trabalho')+':</p><div class="hor-list">'+ts.map(function(t){var cz=corHor(t.id)||['#fff','#172033'];return '<button class="hor" data-act="sethor" data-v="'+t.id+'" style="background:'+cz[0]+';color:'+cz[1]+';border-color:transparent"><b style="color:inherit">'+h(letraTurno(t.id))+'</b><span>'+h(horaLbl(t))+'</span>'+(isDomT(t.id)?'<small>Domingo</small>':'')+'</button>';}).join('')+'</div><div class="modal-a"><button class="btn" data-act="fechar">Cancelar</button></div>',true);
   }
   if(md.type==='confirm')return shell(md.title,'<p>'+h(md.text)+'</p><div class="modal-a"><button class="btn" data-act="fechar">Cancelar</button><button class="btn '+(md.perigo?'perigo-f':'escuro')+'" data-act="okconfirm">'+h(md.ok||'Confirmar')+'</button></div>',true);
+  if(md.type==='excel'){var dE=pk(md.dia),iniE=key(dE.getFullYear(),dE.getMonth(),1),fimE=key(dE.getFullYear(),dE.getMonth(),dim(dE.getFullYear(),dE.getMonth()));return shell('Baixar escala para imprimir','<div class="form"><label>A folha começa no dia<input type="date" id="xdia" value="'+h(md.dia)+'"></label><p class="mut small">Vai do dia escolhido até o fim daquele mês, com a coluna do intervalo. '+(ui.loja!=='*'&&loja(ui.loja)?'Só a folha da '+h(loja(ui.loja).nome)+'.':'Uma folha por loja.')+'</p><div class="modal-a"><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="button" class="btn escuro" data-act="baixarxlsxok">'+ic('baixar')+'Baixar Excel</button></div></div>',true);}
   if(md.type==='copy')return shell('Copiar para o Excel','<p class="mut small">'+h(md.note)+'</p><textarea id="cp" style="min-height:200px">'+h(md.text)+'</textarea><div class="modal-a"><button class="btn escuro" data-act="fechar">Pronto</button></div>',true);
   if(md.type==='senha'){
     var us=usuarios[md.uid]||{},eu=md.uid===ME;
@@ -1604,36 +1605,37 @@ function xPagina(ws,linhasTitulo){
   ws.headerFooter={oddFooter:'&L&8Kikoxinha · Escala 5x2&R&8Página &P de &N'};
 }
 var TCOR=['FFFFF1D6','FFE6E3FF','FFDDF2EF','FFFCE4EC'];function corTurno(tid){if(modoHorario()){var c=corHor(tid);if(c)return c[2];}var i=cad.turnos.findIndex(function(t){return t.id===tid;});return TCOR[(i<0?0:i)%TCOR.length];}
-function montarExcel(ExcelJS,y,m){
+function montarExcel(ExcelJS,y,m,D0,soLoja){
   var multi=cad.turnos.length>1;
   var n=dim(y,m),wb=new ExcelJS.Workbook(),usadas={resumo:1,pedidos:1},mk=key(y,m,1).slice(0,7),tk=todayKey();
   wb.creator='Kikoxinha';wb.created=new Date();
-  var nCols=2+n+2,mesNome=MESES[m]+' de '+y;
+  D0=Math.min(Math.max(+D0||1,1),n);var nd=n-D0+1,CD=function(d){return d-D0+4;};
+  var nCols=3+nd+2,mesNome=MESES[m]+' de '+y;
   var resumo=[];
   var lojasExp=ui.loja!=='*'&&loja(ui.loja)?[loja(ui.loja)]:cad.lojas;
   lojasExp.forEach(function(l){
     var temDados=function(f){return Object.keys(((meses[mk]||{}).escala||{})[f.id]||{}).length>0;};
     var fs=cad.funcs.filter(function(f){return f.lojaId===l.id&&(f.ativo!==false||temDados(f));});
     if(!fs.length)return;
-    var ws=wb.addWorksheet(nomeAba(l.nome,usadas),{views:[{state:'frozen',xSplit:2,ySplit:5,showGridLines:false}],properties:{tabColor:{argb:XC.ouro}}});
+    var ws=wb.addWorksheet(nomeAba(l.nome,usadas),{views:[{state:'frozen',xSplit:3,ySplit:5,showGridLines:false}],properties:{tabColor:{argb:XC.ouro}}});
     xPagina(ws,'4:5');
-    ws.columns=[{width:7},{width:34}].concat(Array.from({length:n},function(){return {width:4.3};})).concat([{width:7.5},{width:9}]);
+    ws.columns=[{width:7},{width:34},{width:13}].concat(Array.from({length:nd},function(){return {width:4.3};})).concat([{width:7.5},{width:9}]);
     // título
     ws.mergeCells(1,1,1,nCols);var t=ws.getCell(1,1);t.value='Escala de trabalho · '+l.nome;t.font=xFont({size:18,bold:true});t.alignment={vertical:'middle'};ws.getRow(1).height=26;
-    ws.mergeCells(2,1,2,nCols);var st=ws.getCell(2,1);st.value=mesNome+' · Jornada 5x2';st.font=xFont({size:11,color:{argb:XC.tinta2}});ws.getRow(2).height=18;
+    ws.mergeCells(2,1,2,nCols);var st=ws.getCell(2,1);st.value=mesNome+(D0>1?' · a partir de '+pad(D0)+'/'+pad(m+1):'')+' · Jornada 5x2';st.font=xFont({size:11,color:{argb:XC.tinta2}});ws.getRow(2).height=18;
     if(multi){ws.getRow(3).height=20;var cc=1;
       ws.getCell(3,1).value='Turnos:';ws.getCell(3,1).font=xFont({bold:true,size:10});ws.getCell(3,1).alignment={vertical:'middle'};cc=2;
       var txt=cad.turnos.map(function(t){return letraTurno(t.id)+' = '+t.nome+(t.inicio?' ('+t.inicio+' às '+t.fim+')':'');}).join('      ');
-      var col3=3,mh=modoHorario(),domY=cad.config.turnoDomingo;(mh?turnosDaLoja(l.id).sort(function(a,b){return isDomT(a.id)-isDomT(b.id)||String(a.inicio).localeCompare(String(b.inicio));}):cad.turnos).forEach(function(t){if(mh&&col3+2>nCols)return;var sw=ws.getCell(3,col3);sw.value=letraTurno(t.id);sw.fill=xFill(corTurno(t.id));sw.font=xFont({bold:true,size:10});sw.alignment=XCENTRO;sw.border=xBorda();
+      var col3=4,mh=modoHorario(),domY=cad.config.turnoDomingo;(mh?turnosDaLoja(l.id).sort(function(a,b){return isDomT(a.id)-isDomT(b.id)||String(a.inicio).localeCompare(String(b.inicio));}):cad.turnos).forEach(function(t){if(mh&&col3+2>nCols)return;var sw=ws.getCell(3,col3);sw.value=letraTurno(t.id);sw.fill=xFill(corTurno(t.id));sw.font=xFont({bold:true,size:10});sw.alignment=XCENTRO;sw.border=xBorda();
         if(mh){var chm=corHor(t.id);if(chm)sw.font=xFont({bold:true,size:9,color:{argb:chm[3]}});ws.mergeCells(3,col3+1,3,col3+2);var tlm=ws.getCell(3,col3+1);tlm.value=(t.inicio||'')+'–'+(t.fim||'');tlm.font=xFont({size:8});tlm.alignment={vertical:'middle'};col3+=3;return;}ws.mergeCells(3,col3+1,3,col3+6);var tl=ws.getCell(3,col3+1);tl.value=t.nome+(t.inicio?'  '+t.inicio+' às '+t.fim:'');tl.font=xFont({bold:true,size:10});tl.alignment={vertical:'middle',indent:1};col3+=8;});
       var nm=ws.getCell(3,2);nm.value='Cada dia mostra o turno da pessoa:';nm.font=xFont({size:10,color:{argb:XC.tinta2}});nm.alignment={horizontal:'right',vertical:'middle',indent:1};ws.getCell(3,1).value='';
     }else ws.getRow(3).height=6;
     // cabeçalho (2 linhas)
     var cab=function(c,txt){ws.mergeCells(4,c,5,c);var x=ws.getCell(4,c);x.value=txt;x.font=xFont({bold:true,color:{argb:'FFFFFFFF'}});x.fill=xFill(XC.tinta);x.alignment=XCENTRO;x.border=xBorda(XC.tinta);};
-    cab(1,'Mat.');cab(2,'Funcionário');cab(n+3,'Folgas');cab(n+4,'Trabalho');
+    cab(1,'Mat.');cab(2,'Funcionário');cab(3,'Intervalo');cab(nd+4,'Folgas');cab(nd+5,'Trabalho');
     ws.getCell(4,2).alignment=XESQ;
-    for(var d=1;d<=n;d++){
-      var dt=new Date(y,m,d),wd=dt.getDay(),c=d+2;
+    for(var d=D0;d<=n;d++){
+      var dt=new Date(y,m,d),wd=dt.getDay(),c=CD(d);
       var a=ws.getCell(4,c),b=ws.getCell(5,c);
       a.value=WD[wd].charAt(0);b.value=d;
       [a,b].forEach(function(x){x.fill=xFill(XC.tinta);x.alignment=XCENTRO;x.border=xBorda(XC.tinta);});
@@ -1656,8 +1658,9 @@ function montarExcel(ExcelJS,y,m){
         var cnt={T:0,F:0,FE:0,AT:0,FT:0,'':0};
         var c1=ws.getCell(r,1);c1.value=f.matricula?+f.matricula||f.matricula:'';c1.font=xFont({size:10,color:{argb:XC.tinta2}});c1.alignment=XCENTRO;c1.border=xBorda();
         var c2=ws.getCell(r,2);c2.value=f.nome+(f.ativo===false?' (inativo)':'');c2.font=xFont({bold:true,size:10.5});c2.alignment=XESQ;c2.border=xBorda();
-        for(var d=1;d<=n;d++){
-          var k=key(y,m,d),v=get(f.id,k),wd=new Date(y,m,d).getDay(),x=ws.getCell(r,d+2);
+        var c3=ws.getCell(r,3);c3.value=almocoTxt(f)||'';c3.font=xFont({bold:true,size:10,color:{argb:'FF9A5B00'}});c3.alignment=XCENTRO;c3.border=xBorda();if(almocoTxt(f))c3.fill=xFill('FFFFF4DE');
+        for(var d=D0;d<=n;d++){
+          var k=key(y,m,d),v=get(f.id,k),wd=new Date(y,m,d).getDay(),x=ws.getCell(r,CD(d));
           cnt[v]=(cnt[v]||0)+1;
           x.border=xBorda();x.alignment=XCENTRO;
           if(XC[v]&&v!=='T'){x.value=v;x.fill=xFill(XC[v][0]);x.font=xFont({bold:true,size:10.5,color:{argb:XC[v][1]}});}
@@ -1665,46 +1668,47 @@ function montarExcel(ExcelJS,y,m){
           else if(multi&&v==='T'){var te=turnoEf(f,k),chx=modoHorario()?corHor(te):null;x.value=letraTurno(te);x.fill=xFill(corTurno(te));x.font=xFont({bold:true,size:modoHorario()?9:10.5,color:{argb:chx?chx[3]:XC.tinta}});}
           else{var rw=getRaw(f.id,k);x.value=rw&&rw!==v?letraTurno(rw.slice(2)):(v==='T'?'':(v?v:'–'));if(rw&&rw!==v){x.font=xFont({bold:true,size:10,color:{argb:XC.tinta}});if(wd===0)x.fill=xFill(XC.dom);continue;}x.font=xFont({size:8,color:{argb:'FFB9C1CF'}});if(wd===0)x.fill=xFill(XC.dom);else if(wd===6)x.fill=xFill(XC.sab);}
         }
-        var cf=ws.getCell(r,n+3);cf.value=cnt.F;cf.font=xFont({bold:true,size:10.5});cf.alignment=XCENTRO;cf.border=xBorda();
-        var ct=ws.getCell(r,n+4);ct.value=cnt.T;ct.font=xFont({bold:true,size:10.5});ct.alignment=XCENTRO;ct.border=xBorda();
+        var cf=ws.getCell(r,nd+4);cf.value=cnt.F;cf.font=xFont({bold:true,size:10.5});cf.alignment=XCENTRO;cf.border=xBorda();
+        var ct=ws.getCell(r,nd+5);ct.value=cnt.T;ct.font=xFont({bold:true,size:10.5});ct.alignment=XCENTRO;ct.border=xBorda();
         resumo.push([l.nome,f.matricula||'',f.nome,turnoLbl(turno(f.turnoId)),almocoTxt(f),cnt.T,cnt.F,cnt.FE,cnt.AT,cnt.FT,cnt[''],validar(f,y,m).alerts.map(function(a){return a.t;}).join(' | ')]);
         r++;
       });
       if(g.t){
         var min=+(l.minimos[g.t.id]||0);
-        ws.mergeCells(r,1,r,2);var cv=ws.getCell(r,1);cv.value='Trabalhando'+(min?' (mínimo '+min+')':'');cv.font=xFont({italic:true,color:{argb:XC.tinta2}});cv.alignment={horizontal:'right',vertical:'middle',indent:1};cv.border=xBorda();
-        for(var d2=1;d2<=n;d2++){var q=noTurno(l.id,g.t.id,key(y,m,d2)).length,x2=ws.getCell(r,d2+2),fd=foraDoDia(g.t.id,key(y,m,d2));x2.value=fd&&!q?'–':q;x2.alignment=XCENTRO;x2.border=xBorda();
+        ws.mergeCells(r,1,r,3);var cv=ws.getCell(r,1);cv.value='Trabalhando'+(min?' (mínimo '+min+')':'');cv.font=xFont({italic:true,color:{argb:XC.tinta2}});cv.alignment={horizontal:'right',vertical:'middle',indent:1};cv.border=xBorda();
+        for(var d2=D0;d2<=n;d2++){var q=noTurno(l.id,g.t.id,key(y,m,d2)).length,x2=ws.getCell(r,CD(d2)),fd=foraDoDia(g.t.id,key(y,m,d2));x2.value=fd&&!q?'–':q;x2.alignment=XCENTRO;x2.border=xBorda();
           if(min&&!fd&&q<min){x2.fill=xFill(XC.low[0]);x2.font=xFont({bold:true,size:8.5,color:{argb:XC.low[1]}});}else x2.font=xFont({size:8.5,color:{argb:XC.tinta2}});}
-        ws.getCell(r,n+3).border=xBorda();ws.getCell(r,n+4).border=xBorda();
+        ws.getCell(r,nd+4).border=xBorda();ws.getCell(r,nd+5).border=xBorda();
         ws.getRow(r).height=18;r++;
       }
     });
     if(+l.minDia){
-      ws.mergeCells(r,1,r,2);var tl=ws.getCell(r,1);tl.value='Total na loja (mínimo '+l.minDia+' seg a sáb)';tl.font=xFont({bold:true,color:{argb:XC.tinta}});tl.alignment={horizontal:'right',vertical:'middle',indent:1};tl.border=xBorda();
+      ws.mergeCells(r,1,r,3);var tl=ws.getCell(r,1);tl.value='Total na loja (mínimo '+l.minDia+' seg a sáb)';tl.font=xFont({bold:true,color:{argb:XC.tinta}});tl.alignment={horizontal:'right',vertical:'middle',indent:1};tl.border=xBorda();
       var nfalt=0;
-      for(var d4=1;d4<=n;d4++){var k6=key(y,m,d4),x4=ws.getCell(r,d4+2),fx4=faltaDia(l,k6);x4.value=totalDia(l.id,k6);x4.alignment=XCENTRO;x4.border=xBorda();
+      for(var d4=D0;d4<=n;d4++){var k6=key(y,m,d4),x4=ws.getCell(r,CD(d4)),fx4=faltaDia(l,k6);x4.value=totalDia(l.id,k6);x4.alignment=XCENTRO;x4.border=xBorda();
         if(fx4){nfalt++;x4.fill=xFill(XC.low[0]);x4.font=xFont({bold:true,size:9,color:{argb:XC.low[1]}});}else x4.font=xFont({bold:true,size:9,color:{argb:XC.tinta}});}
-      ws.getCell(r,n+3).border=xBorda();ws.getCell(r,n+4).border=xBorda();ws.getRow(r).height=18;r++;
-      if(nfalt){ws.mergeCells(r,1,r,n+4);var av4=ws.getCell(r,1);av4.value='Atenção: em '+nfalt+' dia'+(nfalt>1?'s':'')+' de segunda a sábado a loja fica abaixo de '+l.minDia+' pessoas (dias em vermelho). Faltam funcionários.';av4.font=xFont({bold:true,color:{argb:XC.low[1]}});av4.alignment={vertical:'middle',indent:1};ws.getRow(r).height=16;r++;}
+      ws.getCell(r,nd+4).border=xBorda();ws.getCell(r,nd+5).border=xBorda();ws.getRow(r).height=18;r++;
+      if(nfalt){ws.mergeCells(r,1,r,nd+5);var av4=ws.getCell(r,1);av4.value='Atenção: em '+nfalt+' dia'+(nfalt>1?'s':'')+' de segunda a sábado a loja fica abaixo de '+l.minDia+' pessoas (dias em vermelho). Faltam funcionários.';av4.font=xFont({bold:true,color:{argb:XC.low[1]}});av4.alignment={vertical:'middle',indent:1};ws.getRow(r).height=16;r++;}
     }
     // legenda
     r++;
-    var lg=[['F','Folga'],['FE','Férias'],['AT','Atestado'],['FT','Falta'],['100%','Domingo 100% (sem folga)']],col=3;
+    var lg=[['F','Folga'],['FE','Férias'],['AT','Atestado'],['FT','Falta'],['100%','Domingo 100% (sem folga)']],col=4;
     ws.getCell(r,2).value='Legenda';ws.getCell(r,2).font=xFont({bold:true});ws.getCell(r,2).alignment={horizontal:'right',vertical:'middle',indent:1};
     lg.forEach(function(p){var s=ws.getCell(r,col),cc=XC[p[0]]||[XC.ourocl,'FF8A5A00'];s.value=p[0];s.fill=xFill(cc[0]);s.font=xFont({bold:true,size:8.5,color:{argb:cc[1]}});s.alignment=XCENTRO;s.border=xBorda();
       ws.mergeCells(r,col+1,r,col+3);var tx=ws.getCell(r,col+1);tx.value=p[1];tx.font=xFont();tx.alignment={vertical:'middle'};col+=4;});
     ws.mergeCells(r,col,r,col+8);var em=ws.getCell(r,col);em.value=modoHorario()?'Número = hora de entrada (cores abaixo)':multi?cad.turnos.map(function(t){return letraTurno(t.id);}).join(' / ')+' = dia de trabalho no turno':'Em branco = dia de trabalho';em.font=xFont({color:{argb:XC.tinta2}});em.alignment={vertical:'middle'};
     ws.getRow(r).height=16;
-    if(modoHorario()){r++;var colH=3,domX=cad.config.turnoDomingo;
+    if(modoHorario()){r++;var colH=4,domX=cad.config.turnoDomingo;
       ws.getCell(r,2).value='Horários';ws.getCell(r,2).font=xFont({bold:true});ws.getCell(r,2).alignment={horizontal:'right',vertical:'middle',indent:1};
       turnosDaLoja(l.id).sort(function(a,b){return isDomT(a.id)-isDomT(b.id)||String(a.inicio).localeCompare(String(b.inicio));}).forEach(function(t){var cz=corHor(t.id);if(!cz||colH+2>nCols)return;var sx=ws.getCell(r,colH);sx.value=letraTurno(t.id);sx.fill=xFill(cz[2]);sx.font=xFont({bold:true,size:8.5,color:{argb:cz[3]}});sx.alignment=XCENTRO;sx.border=xBorda();
         ws.mergeCells(r,colH+1,r,colH+2);var tx2=ws.getCell(r,colH+1);tx2.value=(t.inicio||'')+'–'+(t.fim||'');tx2.font=xFont({size:7.5});tx2.alignment={vertical:'middle'};colH+=3;});
       ws.getRow(r).height=16;}
     r+=3;
     ws.getCell(r,2).value='Visto do gerente: ______________________________';ws.getCell(r,2).font=xFont();
-    ws.mergeCells(r,n-8,r,n+4);var dc=ws.getCell(r,n-8);dc.value='Impresso em ____/____/________';dc.font=xFont();dc.alignment={horizontal:'right'};
+    var dcI=Math.max(4,nCols-12);ws.mergeCells(r,dcI,r,nCols);var dc=ws.getCell(r,dcI);dc.value='Impresso em ____/____/________';dc.font=xFont();dc.alignment={horizontal:'right'};
     ws.pageSetup.printArea='A1:'+ws.getColumn(nCols).letter+r;
   });
+  if(soLoja)return wb.xlsx.writeBuffer();
   // resumo
   var wr=wb.addWorksheet('Resumo',{views:[{state:'frozen',ySplit:3,showGridLines:false}]});
   xPagina(wr,'3:3');
@@ -1735,12 +1739,12 @@ function montarExcel(ExcelJS,y,m){
   if(pr===4){wp.mergeCells(4,1,4,10);wp.getCell(4,1).value='Nenhum pedido neste mês.';wp.getCell(4,1).font=xFont({italic:true,color:{argb:XC.tinta2}});}
   return wb.xlsx.writeBuffer();
 }
-function baixarExcel(){
+function baixarExcel(dk){
   if(!DL||ui.baixando)return;
-  var y=ui.ano,m=ui.mes;ui.baixando=true;render();
+  var dd=dk?pk(dk):new Date(ui.ano,ui.mes,1),y=dd.getFullYear(),m=dd.getMonth(),D0=dd.getDate();ui.baixando=true;ui.modal=null;render();
   var sufixo=ui.loja!=='*'&&loja(ui.loja)?' '+loja(ui.loja).nome:'';
-  carregarXlsx().then(function(X){return montarExcel(X,y,m);}).then(function(buf){
-    return DL.save({filename:'Escala Kikoxinha'+sufixo+' '+pad(m+1)+'-'+y+'.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
+  carregarXlsx().then(function(X){return montarExcel(X,y,m,D0,true);}).then(function(buf){
+    return DL.save({filename:'Escala Kikoxinha'+sufixo+' '+pad(m+1)+'-'+y+(D0>1?' a partir de '+pad(D0):'')+'.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
   }).then(function(){ui.baixando=false;toast('Excel baixado');render();}).catch(function(e){
     ui.baixando=false;ui.msg={k:'err',t:'Não consegui gerar o Excel. Confira a internet e tente de novo.'};render();
   });
@@ -1764,7 +1768,8 @@ root.addEventListener('click',function(ev){
       var lids=ui.loja==='*'?cad.lojas.map(function(l){return l.id;}):[ui.loja];
       confirmar('Gerar a escala de '+MESES[ui.mes].toLowerCase()+'?','Monta as folgas e os turnos de '+(ui.loja==='*'?'todas as lojas':(loja(ui.loja)||{}).nome)+' seguindo as regras: mínimo da loja de segunda a sábado, rodízio no domingo, 2 folgas por semana, mesma quantidade de folgas no mês para todos e 11h de descanso entre turnos. Refaz a partir de amanhã; dias que já passaram, férias, atestados e faltas ficam como estão.','Gerar escala',function(){var mkG=key(ui.ano,ui.mes,1).slice(0,7);if(cad.config.semAuto){lids.forEach(function(l){delete cad.config.semAuto[l+'|'+mkG];});touch('adm/cadastro');}var lm=lids.filter(function(id){return !modoFixo(loja(id));}),lf=lids.filter(function(id){return modoFixo(loja(id));});if(lm.length)motor(lm,key(ui.ano,ui.mes,1),key(ui.ano,ui.mes,dim(ui.ano,ui.mes)));lf.forEach(function(id){escalaFixa(id,key(ui.ano,ui.mes,1),key(ui.ano,ui.mes,dim(ui.ano,ui.mes)));});toast('Escala de '+MESES[ui.mes].toLowerCase()+' gerada');});
       return;}
-    case 'baixarxlsx':baixarExcel();return;
+    case 'baixarxlsx':{var hjx=new Date(),dx=(hjx.getFullYear()===ui.ano&&hjx.getMonth()===ui.mes)?todayKey():key(ui.ano,ui.mes,1);ui.modal={type:'excel',dia:dx};break;}
+    case 'baixarxlsxok':{var vx=($('#xdia')||{}).value;if(!vx)return;baixarExcel(vx);return;}
     case 'demoadm':verComo('adm');break;
     case 'demoger':verComo('ger');break;
     case 'demoreset':try{localStorage.removeItem(LOCAL);}catch(e){}seedDemo();verComo('adm');break;
