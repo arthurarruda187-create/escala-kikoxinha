@@ -567,6 +567,11 @@ function escalaFixa(lid,fromK,toK,soVazios){
   var tCode=function(f,k){var ts=(f.turnoSemana||{})[pk(k).getDay()];return ts&&ts!==f.turnoId&&turno(ts)?'T@'+ts:'T';};
   var fxDe=function(f,k){return folgaFixaDe(f,k)||0;};
   var MX=+cad.config.maxSeguidos||6;
+  var iniT=function(id){var t=turno(id);return t?tMin(t.inicio):null;};
+  var fimT=function(id){var t=turno(id);if(!t)return null;var x=tMin(t.inicio),y=tMin(t.fim);if(x!=null&&y!=null&&y<=x)y+=1440;return y;};
+  var tDe=function(f,k){var c=getRaw(f.id,k);if(!c||isD1(c)||baseC(c)!=='T')return null;return turnoEf(f,k)||null;};
+  var descMin=function(ta,tb){if(!ta||!tb)return 1440;var e=fimT(ta),st=iniT(tb);if(e==null||st==null)return 1440;return 1440-e+st;};
+  var nCob={};
   // dias seguidos trabalhando logo antes da segunda w (domingo 100% não conta)
   var ultDe=function(f,w){var u=0;for(var j=1;j<=14;j++){var cj=getRaw(f.id,kOf(addDays(w,-j)));if(isD1(cj))continue;if(baseC(cj)==='T')u++;else break;}return u;};
   var memo={};
@@ -635,11 +640,23 @@ function escalaFixa(lid,fromK,toK,soVazios){
         else put(f,k,fol[f.id][i]?'F':tCode(f,k));}
       if(lista)put(f,sunK,rodTrab(l,sunK,f)?((lista.hs||{})[f.id]&&turno(lista.hs[f.id])?'D1@'+lista.hs[f.id]:'D1'):'F');
     });
-    // cobertura: quando alguém folga, quem cobre assume o horário dele naquele dia (seg a sáb)
-    (l.coberturas||[]).forEach(function(cb){var c=fs.find(function(f){return f.id===cb.cobre;});if(!c)return;
-      for(var i=0;i<6;i++){var k=ks[i];if(fol[c.id][i]||ehFeriado(l,k))continue;var cc=getRaw(c.id,k);if(cc&&baseC(cc)!=='T')continue;
-        var ab=fs.find(function(f){return (cb.de||[]).indexOf(f.id)>=0&&fol[f.id]&&fol[f.id][i];});
-        if(ab&&turno(ab.turnoId))put(c,k,ab.turnoId===c.turnoId?'T':'T@'+ab.turnoId);}});
+    // cobertura (seg a sáb): manhã = colega que entra mais tarde adianta para o horário de quem folgou;
+    // tarde = quem entra às 11h atrasa; se ninguém servir, entra quem está em "coberturas" da loja. Respeita 11h de descanso e reveza.
+    for(var i=0;i<6;i++){var k=ks[i];if(ehFeriado(l,k))continue;
+      var kP=kOf(addDays(w,i-1)),kN=kOf(addDays(w,i+1)),usados={},NT={},DD={};
+      var aus=fs.filter(function(f){return fol[f.id][i]&&f.turnoId&&iniT(f.turnoId)!=null;});
+      var man=aus.filter(function(f){return iniT(f.turnoId)<720;}).sort(function(x,y){return iniT(x.turnoId)-iniT(y.turnoId);});
+      var tar=aus.filter(function(f){return iniT(f.turnoId)>=720;}).sort(function(x,y){return iniT(y.turnoId)-iniT(x.turnoId);});
+      man.concat(tar).forEach(function(a){var tA=a.turnoId,sA=iniT(tA),manha=sA<720;
+        var cs=fs.filter(function(c){if(c===a||usados[c.id]||fol[c.id][i]||!ed(c,k))return false;if(getRaw(c.id,k)!==tCode(c,k))return false;
+          var sC=iniT(turnoEf(c,k)),nat=sC!=null&&(manha?(sC>sA&&sC<660):(sC<sA&&sC>=660&&sC<720));
+          var exp=(l.coberturas||[]).some(function(cb){return cb.cobre===c.id&&(cb.de||[]).indexOf(a.id)>=0;});
+          if(!nat&&!exp)return false;NT[c.id]=nat?1:0;DD[c.id]=sC==null?999:Math.abs(sC-sA);
+          return descMin(tDe(c,kP),tA)>=660&&descMin(tA,tDe(c,kN))>=660;});
+        cs.sort(function(x,y){return (NT[y.id]-NT[x.id])||(NT[x.id]?DD[x.id]-DD[y.id]:0)||((nCob[x.id]||0)-(nCob[y.id]||0))||alfa(x,y);});
+        var c=cs[0];if(!c)return;usados[c.id]=1;nCob[c.id]=(nCob[c.id]||0)+1;
+        put(c,k,tA===c.turnoId?'T':'T@'+tA);});
+    }
   }
   // a segunda depois do último domingo montado
   if(mudouCad)touch('adm/cadastro');
