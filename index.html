@@ -419,7 +419,7 @@ td.c.ot::after{display:none}
 @media (max-width:860px){.tsem{grid-template-columns:repeat(4,1fr)}}
 .inl{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--tinta2)}.inl select{height:36px}
 tr.cov.tot-l td{color:var(--tinta);font-weight:700;border-top:2px solid var(--linha,#E3E7EE)}tr.cov.tot-l td.low{color:var(--verm)}
-.lt.l100{font-size:9px;color:#8A5A00;letter-spacing:-.3px}td.c.T.ot:has(.l100){background:#FFF4DE}
+.lt.l100{font-size:9px;color:#8A5A00;letter-spacing:-.3px}td.c.T.ot:has(.l100){background:#FFF4DE}td.c.F.ot:has(.l100){background:#FFE7B8;color:#8A5A00}
 td.c.sel{outline:2px solid var(--ouro);outline-offset:-2px;background:#FFF4DE}
 .hor-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
 .hor{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--linha,#E3E7EE);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit}
@@ -442,7 +442,7 @@ var $=function(s){return document.querySelector(s);};
 var WD=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 var WDL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 var MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-var CODES={T:'Trabalho',F:'Folga',FE:'Férias',AT:'Atestado',FT:'Falta'};
+var CODES={T:'Trabalho',F:'Folga',FE:'Férias',AT:'Atestado',FT:'Falta',F1:'Folga paga 100%'};
 var TIPOS=[['falta','Falta','FT'],['atestado','Atestado','AT'],['troca','Troca de folga',''],['ferias','Férias','FE'],['outro','Outro','']];
 var DEMO=!!window.__DEMO;
 var LOCAL=DEMO?'kikoxinha-escala5x2-previa':'kikoxinha-escala5x2-local';
@@ -492,9 +492,9 @@ function getRaw(fid,k){
   var m=meses[k.slice(0,7)],e=m&&m.escala&&m.escala[fid];return (e&&e[k])||'';
 }function isD1(c){return !!c&&(c==='D1'||c.indexOf('D1@')===0);}
 function isDomT(tid){var ts=mode==='gerente'?(V&&V.turnos||[]):cad.turnos;var dom=mode==='gerente'?(V&&V.turnoDomingo):(cad.config&&cad.config.turnoDomingo);if(!tid)return false;if(tid===dom)return true;var t=ts.find(function(x){return x.id===tid;});return !!(t&&t.domingo);}
-function baseC(c){return c&&(c.indexOf('T@')===0||isD1(c))?'T':c;}
-function marcaLt(raw){if(isD1(raw))return '<b class="lt l100">100%</b>';var lt=letraTurno(raw.slice(2));return '<b class="lt'+(lt.length>3?' lsm':'')+'">'+lt+'</b>';}
-function tituloRaw(raw){return isD1(raw)?'Domingo 100%'+(raw.indexOf('D1@')===0&&turno(raw.slice(3))?' ('+horaLbl(turno(raw.slice(3)))+')':'')+': trabalha no domingo, recebe em dobro e não ganha folga':'Trabalha no turno '+h((turno(raw.slice(2))||{}).nome||'');}
+function baseC(c){if(c==='F1')return 'F';return c&&(c.indexOf('T@')===0||isD1(c))?'T':c;}
+function marcaLt(raw){if(isD1(raw))return '<b class="lt l100">100%</b>';if(raw==='F1')return '<b class="lt l100">F 100%</b>';var lt=letraTurno(raw.slice(2));return '<b class="lt'+(lt.length>3?' lsm':'')+'">'+lt+'</b>';}
+function tituloRaw(raw){if(raw==='F1')return 'Folga paga 100%';return isD1(raw)?'Domingo 100%'+(raw.indexOf('D1@')===0&&turno(raw.slice(3))?' ('+horaLbl(turno(raw.slice(3)))+')':'')+': trabalha no domingo, recebe em dobro e não ganha folga':'Trabalha no turno '+h((turno(raw.slice(2))||{}).nome||'');}
 function get(fid,k){return baseC(getRaw(fid,k));}
 function turnoEf(f,k){var c=getRaw(f.id,k);if(c&&c.indexOf('D1@')===0)return c.slice(3);if(c==='D1')return (cad.config&&cad.config.turnoDomingo&&turno(cad.config.turnoDomingo))?cad.config.turnoDomingo:(f.turnoId||'');return c&&c.indexOf('T@')===0?c.slice(2):(f.turnoId||'');}
 function letraTurno(tid){var t=turno(tid);if(!t)return '?';if(t.sigla)return t.sigla;var ts=mode==='gerente'?(V&&V.turnos||[]):cad.turnos;var dom=mode==='gerente'?(V&&V.turnoDomingo):(cad.config&&cad.config.turnoDomingo);if(ts.length<=3)return t.nome.charAt(0).toUpperCase();if(isDomT(t.id))return 'D';var p=String(t.inicio||'').split(':');if(p.length<2)return t.nome.charAt(0).toUpperCase();return (+p[0])+'h';}
@@ -1282,7 +1282,7 @@ function ausCol(fs,k){
 }
 
 /* ---- Escala do mês (admin) ---- */
-function pinceis(){var p=[['toggle','Folga ou trabalho','tg'],['F','Folga','F']];if(!modoHorario())p.push(['T','Trabalho','T']);if(cad.turnos.length>3)p.push(['H','Trabalho (escolher horário)','T ot','<b class="lt">⏱</b>']);else if(cad.turnos.length>1)cad.turnos.forEach(function(t){p.push(['T@'+t.id,'Trabalho '+t.nome,'T ot','<b class="lt">'+h(t.nome.charAt(0).toUpperCase())+'</b>']);});var dmB=modoHorario()&&cad.turnos.some(function(t){return isDomT(t.id);})?[['HD','Domingo com folga','T ot','<b class="lt">D</b>'],['HD1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]:(cad.config.turnoDomingo&&turno(cad.config.turnoDomingo)?[['T@'+cad.config.turnoDomingo,'Domingo com folga','T ot','<b class="lt">D</b>'],['D1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]:[['D1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]);return p.concat(dmB).concat([['FE','Férias','FE'],['AT','Atestado','AT'],['FT','Falta','FT'],['','Limpar','lp']]);}
+function pinceis(){var p=[['toggle','Folga ou trabalho','tg'],['F','Folga','F']];if(!modoHorario())p.push(['T','Trabalho','T']);if(cad.turnos.length>3)p.push(['H','Trabalho (escolher horário)','T ot','<b class="lt">⏱</b>']);else if(cad.turnos.length>1)cad.turnos.forEach(function(t){p.push(['T@'+t.id,'Trabalho '+t.nome,'T ot','<b class="lt">'+h(t.nome.charAt(0).toUpperCase())+'</b>']);});var dmB=modoHorario()&&cad.turnos.some(function(t){return isDomT(t.id);})?[['HD','Domingo com folga','T ot','<b class="lt">D</b>'],['HD1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]:(cad.config.turnoDomingo&&turno(cad.config.turnoDomingo)?[['T@'+cad.config.turnoDomingo,'Domingo com folga','T ot','<b class="lt">D</b>'],['D1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]:[['D1','Domingo 100% (sem folga)','T ot','<b class="lt l100">%</b>']]);var ljF1=loja(ui.loja);if(ljF1&&ljF1.folga100)dmB=dmB.concat([['F1','Folga paga 100%','F ot','<b class="lt l100">%</b>']]);return p.concat(dmB).concat([['FE','Férias','FE'],['AT','Atestado','AT'],['FT','Falta','FT'],['','Limpar','lp']]);}
 function vEscala(){
   var y=ui.ano,m=ui.mes,n=dim(y,m),tk=todayKey();
   var nav='<div class="pager"><button class="ib" data-act="mes" data-v="-1" aria-label="Mês anterior">'+ic('esq')+'</button><span class="pager-l"><span>'+MESES[m]+' '+y+'</span></span><button class="ib" data-act="mes" data-v="1" aria-label="Próximo mês">'+ic('dir')+'</button></div>';
@@ -1634,7 +1634,7 @@ function xPagina(ws,linhasTitulo){
   ws.headerFooter={oddFooter:'&L&8Kikoxinha · Escala 5x2&R&8Página &P de &N'};
 }
 var TCOR=['FFFFF1D6','FFE6E3FF','FFDDF2EF','FFFCE4EC'];function corTurno(tid){if(modoHorario()){var c=corHor(tid);if(c)return c[2];}var i=cad.turnos.findIndex(function(t){return t.id===tid;});return TCOR[(i<0?0:i)%TCOR.length];}
-function montarExcel(ExcelJS,y,m,D0,soLoja){
+function montarExcel(ExcelJS,y,m,D0,soLoja){var temF1=false;
   var multi=cad.turnos.length>1;
   var n=dim(y,m),wb=new ExcelJS.Workbook(),usadas={resumo:1,pedidos:1},mk=key(y,m,1).slice(0,7),tk=todayKey();
   wb.creator='Kikoxinha';wb.created=new Date();
@@ -1692,7 +1692,8 @@ function montarExcel(ExcelJS,y,m,D0,soLoja){
           var k=key(y,m,d),v=get(f.id,k),wd=new Date(y,m,d).getDay(),x=ws.getCell(r,CD(d));
           cnt[v]=(cnt[v]||0)+1;
           x.border=xBorda();x.alignment=XCENTRO;
-          if(XC[v]&&v!=='T'){x.value=v;x.fill=xFill(XC[v][0]);x.font=xFont({bold:true,size:10.5,color:{argb:XC[v][1]}});}
+          if(getRaw(f.id,k)==='F1'){temF1=true;x.value='F 100%';x.fill=xFill(XC.ourocl);x.font=xFont({bold:true,size:8,color:{argb:'FF8A5A00'}});}
+          else if(XC[v]&&v!=='T'){x.value=v;x.fill=xFill(XC[v][0]);x.font=xFont({bold:true,size:10.5,color:{argb:XC[v][1]}});}
           else if(isD1(getRaw(f.id,k))){x.value='100%';x.fill=xFill(XC.ourocl);x.font=xFont({bold:true,size:8,color:{argb:'FF8A5A00'}});cnt.D1=(cnt.D1||0)+1;}
           else if(multi&&v==='T'){var te=turnoEf(f,k),chx=modoHorario()?corHor(te):null;x.value=letraTurno(te);x.fill=xFill(corTurno(te));x.font=xFont({bold:true,size:modoHorario()?9:10.5,color:{argb:chx?chx[3]:XC.tinta}});}
           else{var rw=getRaw(f.id,k);x.value=rw&&rw!==v?letraTurno(rw.slice(2)):(v==='T'?'':(v?v:'–'));if(rw&&rw!==v){x.font=xFont({bold:true,size:10,color:{argb:XC.tinta}});if(wd===0)x.fill=xFill(XC.dom);continue;}x.font=xFont({size:8,color:{argb:'FFB9C1CF'}});if(wd===0)x.fill=xFill(XC.dom);else if(wd===6)x.fill=xFill(XC.sab);}
@@ -1721,7 +1722,7 @@ function montarExcel(ExcelJS,y,m,D0,soLoja){
     }
     // legenda
     r++;
-    var lg=[['F','Folga'],['FE','Férias'],['AT','Atestado'],['FT','Falta'],['100%','Domingo 100% (sem folga)']],col=4;
+    var lg=[['F','Folga'],['FE','Férias'],['AT','Atestado'],['FT','Falta'],['100%','Domingo 100% (sem folga)']].concat(temF1?[['F 100%','Folga paga 100%']]:[]),col=4;
     ws.getCell(r,2).value='Legenda';ws.getCell(r,2).font=xFont({bold:true});ws.getCell(r,2).alignment={horizontal:'right',vertical:'middle',indent:1};
     lg.forEach(function(p){var s=ws.getCell(r,col),cc=XC[p[0]]||[XC.ourocl,'FF8A5A00'];s.value=p[0];s.fill=xFill(cc[0]);s.font=xFont({bold:true,size:8.5,color:{argb:cc[1]}});s.alignment=XCENTRO;s.border=xBorda();
       ws.mergeCells(r,col+1,r,col+3);var tx=ws.getCell(r,col+1);tx.value=p[1];tx.font=xFont();tx.alignment={vertical:'middle'};col+=4;});
